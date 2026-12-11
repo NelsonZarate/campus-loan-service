@@ -35,7 +35,7 @@ coverage/
 .DS_Store
 Thumbs.db
 .claude/
-.npmrc
+CLAUDE.md
 
 # Terraform local cache, state files, and sensitive variables
 **/.terraform/*

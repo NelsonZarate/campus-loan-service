@@ -1,0 +1,22 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+    "FUNCTIONS_WORKER_RUNTIME": "node",
+    "COSMOS_ENDPOINT": "",
+    "COSMOS_KEY": "",
+    "COSMOS_DATABASE_ID": "LoanDB",
+    "INTERNAL_SERVICE_KEY": "",
+    "CATALOGUE_SERVICE_URL": "http://localhost:7071/api",
+    "NOTIFICATION_SERVICE_URL": "http://localhost:7073/api",
+    "AUTH0_DOMAIN": "",
+    "AUTH0_AUDIENCE": "",
+    "AUTH0_ISSUER": "",
+    "APPLICATIONINSIGHTS_CONNECTION_STRING": ""
+  },
+  "Host": {
+    "LocalHttpPort": 7072,
+    "CORS": "*",
+    "CORSCredentials": false
+  }
+}
