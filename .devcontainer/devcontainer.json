@@ -1,0 +1,20 @@
+{
+  "name": "Campus Loan Service (Node + Azure Functions + Terraform)",
+  "image": "ghcr.io/tpdavison/devops-labs:v1.1",
+
+  "features": {
+        "ghcr.io/devcontainers/features/terraform:1": {}
+  },
+
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-azuretools.vscode-azurefunctions",
+        "ms-azuretools.vscode-azureresourcegroups",
+        "ms-azuretools.vscode-azuretools",
+        "ms-vscode-remote.remote-containers",
+        "esbenp.prettier-vscode"
+      ]
+    }
+  }
+}
