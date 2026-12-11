@@ -37,3 +37,43 @@ output "app_insights_connection_string" {
   value     = azurerm_application_insights.this.connection_string
   sensitive = true
 }
+
+output "catalogue_function_app_name" {
+  description = "Device Catalogue Function App name (for CI/CD deployment)"
+  value       = azurerm_function_app_flex_consumption.catalogue.name
+}
+
+output "catalogue_function_app_url" {
+  description = "Device Catalogue Function App HTTPS base URL"
+  value       = "https://${azurerm_function_app_flex_consumption.catalogue.default_hostname}"
+}
+
+output "loan_function_app_name" {
+  description = "Loan Function App name (for CI/CD deployment)"
+  value       = azurerm_function_app_flex_consumption.loan.name
+}
+
+output "loan_function_app_url" {
+  description = "Loan Function App HTTPS base URL"
+  value       = "https://${azurerm_function_app_flex_consumption.loan.default_hostname}"
+}
+
+output "notification_function_app_name" {
+  description = "Notification Function App name (for CI/CD deployment)"
+  value       = azurerm_function_app_flex_consumption.notification.name
+}
+
+output "notification_function_app_url" {
+  description = "Notification Function App HTTPS base URL"
+  value       = "https://${azurerm_function_app_flex_consumption.notification.default_hostname}"
+}
+
+output "web_storage_account_name" {
+  description = "Storage Account name hosting campus-loan-web ($web container) for CI/CD upload"
+  value       = azurerm_storage_account.web.name
+}
+
+output "static_web_app_url" {
+  description = "HTTPS URL of the hosted campus-loan-web SPA"
+  value       = "https://${azurerm_storage_account.web.primary_web_host}"
+}
