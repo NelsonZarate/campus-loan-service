@@ -1,0 +1,10 @@
+.git*
+.vscode/
+infra/
+src/
+coverage/
+local.settings.json
+.env*
+*.md
+tsconfig*.json
+eslint.config.mjs
