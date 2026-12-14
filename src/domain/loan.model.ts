@@ -5,7 +5,7 @@ export type LoanStatus = 'RESERVED' | 'COLLECTED' | 'RETURNED' | 'CANCELLED' | '
  * Domain Entity: LoanReservation.
  * Represents a 2-day device reservation made by a student.
  * Stored in `LoanDB` container `LoanReservations`.
- * Partition Key in Cosmos DB: `/studentId` or `/deviceId`.
+ * Partition key in Cosmos DB: `/studentId`.
  * Uses Cosmos DB optimistic concurrency ETag for conflict detection.
  */
 export interface LoanReservation {
@@ -27,11 +27,9 @@ export interface LoanReservation {
   status: LoanStatus;
   /** ISO 8601 timestamp when the reservation was created. */
   reservedAt: string;
-  /** ISO 8601 deadline by which the device must be collected (2 days from reservedAt). */
-  pickupDeadline: string;
   /** ISO 8601 timestamp when staff recorded physical collection. */
   collectedAt: string | null;
-  /** ISO 8601 calculated due date for return. */
+  /** ISO 8601 return date, two days after reservation. */
   dueDate: string;
   /** ISO 8601 timestamp when staff recorded physical return. */
   returnedAt: string | null;
