@@ -14,9 +14,9 @@ export interface LoanReservation {
   /** Auth0 subject identifier of the student who made the reservation. */
   studentId: string;
   /** Student email address for notifications. */
-  studentEmail: string;
+  studentEmail?: string;
   /** Student display name. */
-  studentName: string;
+  studentName?: string;
   /** Reference to DeviceModel.modelId being reserved. */
   modelId: string;
   /** Reference to PhysicalDevice.id allocated for this loan. */
