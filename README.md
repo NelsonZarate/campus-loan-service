@@ -27,3 +27,27 @@ before deciding whether to retry.
 
 The tests simulate Cosmos DB responses. The reservation HTTP endpoint and
 live database checks are separate tasks.
+
+## Auth0 access control
+
+Set `AUTH0_DOMAIN` to the tenant host without a scheme and `AUTH0_AUDIENCE`
+to the exact API identifier. If provided, `AUTH0_ISSUER` must match
+`https://<AUTH0_DOMAIN>/`. The verifier checks RS256 signatures against the
+tenant's public keys and requires a valid expiry time and subject.
+
+Set `AUTH0_ROLES_CLAIM` (Terraform variable `auth0_roles_claim`) to the exact
+claim name used by the Post-Login Action in the **access token**. When blank,
+the verifier appends `/roles` to the audience after removing trailing slashes.
+The claim must contain an array of strings, for example `["student"]`.
+
+Wrap each protected Azure Functions handler with `requireRole('student')`,
+`requireRole('staff')` or `requireRole('student', 'staff')`. The last form
+accepts either role. Use the third handler argument, `user.subject`, as the
+student ID for a reservation. Student queries must still filter by this ID.
+
+Missing or invalid credentials return 401. A valid token without an allowed
+role returns 403. Authentication service failures return 503. The health
+check remains public. The loan routes will be wired separately in task 3.2.3.
+
+Run `npm test -- src/middleware/require-role.test.ts` for offline checks
+using temporary RSA keys. These tests do not contact the Auth0 tenant.

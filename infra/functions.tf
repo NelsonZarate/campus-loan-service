@@ -1,7 +1,7 @@
 locals {
   functions_location = coalesce(var.functions_location, var.location)
 
-    cors_allowed_origins = concat(
+  cors_allowed_origins = concat(
     ["https://${azurerm_storage_account.web.primary_web_host}"],
     var.environment == "test" ? ["http://localhost:5173"] : []
   )
@@ -220,6 +220,7 @@ resource "azurerm_function_app_flex_consumption" "loan" {
     COSMOS_ENDPOINT          = azurerm_cosmosdb_account.cosmos.endpoint
     COSMOS_KEY               = azurerm_cosmosdb_account.cosmos.primary_key
     COSMOS_DATABASE_NAME     = azurerm_cosmosdb_sql_database.loan_db.name
+    AUTH0_ROLES_CLAIM        = var.auth0_roles_claim
     INTERNAL_SERVICE_KEY     = var.internal_service_key
     CATALOGUE_SERVICE_URL    = "https://${azurerm_function_app_flex_consumption.catalogue.default_hostname}"
     NOTIFICATION_SERVICE_URL = "https://${azurerm_function_app_flex_consumption.notification.default_hostname}"
