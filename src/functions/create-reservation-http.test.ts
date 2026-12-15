@@ -53,11 +53,42 @@ async function post(student = 'alice', body: unknown = { modelId }, key?: string
   return { status: response.status, body: (await response.json()) as StoredLoan };
 }
 
-it('reserves the last unit once for 48 hours', async () => {
-  const results = await Promise.all([post('alice'), post('bob')]);
+// Hold the first caller until the second reaches the same operation. No sleeps or timing guesses.
+function rendezvous() {
+  let release!: () => void;
+  const ready = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let arrivals = 0;
+  return () => {
+    if (++arrivals === 2) release();
+    return ready;
+  };
+}
+
+function addSpareUnit() {
+  catalogue = new FakeCatalogueClient([unit, { ...unit, deviceId: 'camera-2', assetTag: 'A2' }]);
+  vi.mocked(getLoanServices).mockReturnValue({ loans, catalogue });
+}
+
+it('returns one 201 and one 409 when two students race for the last unit', async () => {
+  const wait = rendezvous();
+  const allocate = catalogue.allocate.bind(catalogue);
+  vi.spyOn(catalogue, 'allocate').mockImplementation(async (request) => {
+    await wait();
+    return allocate(request);
+  });
+  const save = vi.spyOn(loans, 'create');
+  const results = await Promise.all([
+    post('alice', { modelId }, 'request-a'),
+    post('bob', { modelId }, 'request-b'),
+  ]);
   expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+  expect(results.find((r) => r.status === 409)?.body).toEqual({ error: 'Unit unavailable' });
+  expect(save).toHaveBeenCalledTimes(1);
   expect(records.size).toBe(1);
   const [loan] = records.values();
+  expect(catalogue.inventory(modelId)).toEqual([{ deviceId: unit.deviceId, loanId: loan.id }]);
   expect(loan).toMatchObject({
     ...unit,
     studentId: results[0].status === 201 ? 'alice' : 'bob',
@@ -82,22 +113,61 @@ it('rejects malformed or spoofed requests', async () => {
 it('reports unknown models', async () => {
   expect((await post('alice', { modelId: 'missing' })).status).toBe(404);
 });
-it('replays a request without another allocation and scopes keys to students', async () => {
+it('replays a successful request without a second write or allocation', async () => {
+  addSpareUnit();
   const allocate = vi.spyOn(catalogue, 'allocate');
+  const save = vi.spyOn(loans, 'create');
   const book = () => post('alice', { modelId }, 'key');
   const first = await book();
   expect(first.status).toBe(201);
   expect(await book()).toEqual({ ...first, status: 200 });
+  expect(allocate).toHaveBeenCalledTimes(1);
+  expect(save).toHaveBeenCalledTimes(1);
+  expect(records.size).toBe(1);
+  expect(catalogue.inventory(modelId)).toEqual([
+    { deviceId: first.body.deviceId, loanId: first.body.id },
+    { deviceId: 'camera-2', loanId: null },
+  ]);
+});
+
+it('rejects a key reused for another model before contacting Catalogue again', async () => {
+  const allocate = vi.spyOn(catalogue, 'allocate');
+  expect((await post('alice', { modelId }, 'key')).status).toBe(201);
   expect((await post('alice', { modelId: 'other' }, 'key')).status).toBe(409);
   expect(allocate).toHaveBeenCalledTimes(1);
-  expect((await post('bob', { modelId }, 'key')).status).toBe(409);
+  expect(records.size).toBe(1);
+});
+
+it('scopes the same key to each student when both can reserve a unit', async () => {
+  addSpareUnit();
+  const a = await post('alice', { modelId }, 'key');
+  const b = await post('bob', { modelId }, 'key');
+  expect([a.status, b.status]).toEqual([201, 201]);
+  expect(a.body.id).not.toBe(b.body.id);
+  expect(a.body.deviceId).not.toBe(b.body.deviceId);
+  expect(records.get(a.body.id)?.studentId).toBe('alice');
+  expect(records.get(b.body.id)?.studentId).toBe('bob');
+  expect(records.size).toBe(2);
 });
 it('keeps the winning reservation when two identical inserts race', async () => {
+  addSpareUnit();
+  const wait = rendezvous();
+  const insert = loans.create;
+  vi.spyOn(loans, 'create').mockImplementation(async (loan) => {
+    await wait();
+    return insert(loan);
+  });
   const release = vi.spyOn(catalogue, 'release');
   const book = () => post('alice', { modelId }, 'key');
   const results = await Promise.all([book(), book()]);
   expect(results.map((r) => r.status).sort()).toEqual([200, 201]);
-  expect(results[0].body.id).toBe(results[1].body.id);
+  expect(results[0].body).toEqual(results[1].body);
+  expect(records.size).toBe(1);
+  expect(records.get(results[0].body.id)?.deviceId).toBe(unit.deviceId);
+  expect(catalogue.inventory(modelId)).toEqual([
+    { deviceId: unit.deviceId, loanId: results[0].body.id },
+    { deviceId: 'camera-2', loanId: null },
+  ]);
   expect(release).not.toHaveBeenCalled();
 });
 it('returns the unit when persistence fails', async () => {

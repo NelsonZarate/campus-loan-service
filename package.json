@@ -11,6 +11,7 @@
     "start": "func start --port 7072",
     "dev": "npm start",
     "test": "vitest run",
+    "test:ci": "vitest run --coverage --coverage.include=\"src/**/*.ts\" --reporter=verbose --reporter=junit --outputFile.junit=coverage/junit.xml",
     "typecheck": "tsc --noEmit -p tsconfig.check.json",
     "lint": "eslint src",
     "verify": "npm run typecheck && npm run lint && npm test && npm run build"
@@ -22,6 +23,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
+    "@vitest/coverage-v8": "5.1.2",
     "azure-functions-core-tools": "^4.x",
     "eslint": "^9.0.0",
     "rimraf": "^5.0.0",
