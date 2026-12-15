@@ -13,6 +13,24 @@ Run `npm run verify` for type checking, ESLint, offline tests and compilation.
 Run `npm start` and check `curl -i http://localhost:7072/api/health`.
 This checks that the Functions host responds. It does not check Cosmos DB.
 
+## Reservation tests and CI
+
+Run `npm test -- src/functions/create-reservation-http.test.ts` to check the
+reservation handler. Two students meet at the allocation step before either
+can reserve the last unit. Expect one 201, one 409 and one stored loan.
+For simultaneous retries, two requests from the same student with the same
+key meet at the insert step. Expect one 201 and one 200, the same booking
+and a spare unit still available. A later retry skips allocation entirely.
+
+These tests use in-memory inventory and storage. Testing real ETag conflicts
+between services in Azure Test is a separate integration check.
+
+Loan CI runs on pushes, pull requests targeting main and manual dispatch.
+It checks types, lint, the full test suite and the build without cloud
+credentials. Run `npm run test:ci` to generate `coverage/index.html` and
+`coverage/junit.xml`. GitHub Actions keeps the `loan-test-results` artefact
+for 14 days. The workflow does not deploy to Azure.
+
 ## Reservation storage
 
 Set `COSMOS_ENDPOINT`, `COSMOS_KEY` and `COSMOS_DATABASE_NAME=LoanDB`

@@ -11,6 +11,13 @@ export class FakeCatalogueClient implements ICatalogueClient {
   private readonly owners = new Map<string, string>();
   constructor(private readonly units: (Unit & { modelId: string })[]) {}
 
+  /** Inspect stock without changing it or exposing the mutable ownership map. */
+  inventory(modelId: string) {
+    return this.units
+      .filter((unit) => unit.modelId === modelId)
+      .map(({ deviceId }) => ({ deviceId, loanId: this.owners.get(deviceId) ?? null }));
+  }
+
   /** Repeated allocation for one loan returns the same unit. */
   async allocate({ loanId, modelId }: Allocation) {
     const candidates = this.units.filter((u) => u.modelId === modelId);
