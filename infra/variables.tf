@@ -68,6 +68,12 @@ variable "auth0_audience" {
   default     = ""
 }
 
+variable "auth0_roles_claim" {
+  description = "Access token roles claim set by the Auth0 Action. Defaults to the API audience followed by /roles."
+  type        = string
+  default     = ""
+}
+
 variable "internal_service_key" {
   description = "Shared secret for internal service-to-service calls (x-service-key header); pass via TF_VAR_internal_service_key"
   type        = string

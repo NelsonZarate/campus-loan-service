@@ -12,6 +12,7 @@
     "AUTH0_DOMAIN": "",
     "AUTH0_AUDIENCE": "",
     "AUTH0_ISSUER": "",
+    "AUTH0_ROLES_CLAIM": "",
     "APPLICATIONINSIGHTS_CONNECTION_STRING": ""
   },
   "Host": {
