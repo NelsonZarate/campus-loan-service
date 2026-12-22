@@ -75,10 +75,15 @@ variable "auth0_roles_claim" {
 }
 
 variable "internal_service_key" {
-  description = "Shared secret for internal service-to-service calls (x-service-key header); pass via TF_VAR_internal_service_key"
+  description = "Shared backend credential for x-service-key. Supply it in a private variable file or via TF_VAR_internal_service_key."
   type        = string
   sensitive   = true
-  default     = "change-in-ci-or-tfvars"
+  nullable    = false
+
+  validation {
+    condition     = can(regex("^[!-~]{32,}$", var.internal_service_key))
+    error_message = "Use a random service key with at least 32 printable ASCII characters and no spaces."
+  }
 }
 
 variable "resend_api_key" {
@@ -86,4 +91,9 @@ variable "resend_api_key" {
   type        = string
   sensitive   = true
   default     = ""
+}
+
+variable "subscription_id" {
+  description = "Azure subscription ID for the target environment"
+  type        = string
 }

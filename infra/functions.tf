@@ -100,6 +100,11 @@ resource "azurerm_function_app_flex_consumption" "catalogue" {
   location            = local.functions_location
   service_plan_id     = azurerm_service_plan.catalogue.id
 
+  # Azure records the Application Insights link with a lower-case provider name.
+  tags = {
+    "hidden-link: /app-insights-resource-id" = replace(azurerm_application_insights.this.id, "Microsoft.Insights", "microsoft.insights")
+  }
+
   storage_container_type      = "blobContainer"
   storage_container_endpoint  = "${azurerm_storage_account.catalogue.primary_blob_endpoint}${azurerm_storage_container.catalogue_deployments.name}"
   storage_authentication_type = "StorageAccountConnectionString"
@@ -216,13 +221,17 @@ resource "azurerm_function_app_flex_consumption" "loan" {
     }
   }
 
-  app_settings = merge(local.common_function_app_settings, {
-    COSMOS_ENDPOINT          = azurerm_cosmosdb_account.cosmos.endpoint
-    COSMOS_KEY               = azurerm_cosmosdb_account.cosmos.primary_key
-    COSMOS_DATABASE_NAME     = azurerm_cosmosdb_sql_database.loan_db.name
-    AUTH0_ROLES_CLAIM        = var.auth0_roles_claim
-    INTERNAL_SERVICE_KEY     = var.internal_service_key
-    CATALOGUE_SERVICE_URL    = "https://${azurerm_function_app_flex_consumption.catalogue.default_hostname}"
-    NOTIFICATION_SERVICE_URL = "https://${azurerm_function_app_flex_consumption.notification.default_hostname}"
-  })
+  app_settings = merge(
+    local.common_function_app_settings,
+    {
+      COSMOS_ENDPOINT          = azurerm_cosmosdb_account.cosmos.endpoint
+      COSMOS_KEY               = azurerm_cosmosdb_account.cosmos.primary_key
+      COSMOS_DATABASE_NAME     = azurerm_cosmosdb_sql_database.loan_db.name
+      INTERNAL_SERVICE_KEY     = var.internal_service_key
+      CATALOGUE_SERVICE_URL    = "https://${azurerm_function_app_flex_consumption.catalogue.default_hostname}"
+      NOTIFICATION_SERVICE_URL = "https://${azurerm_function_app_flex_consumption.notification.default_hostname}"
+    },
+    # The JWT verifier derives the claim from the audience unless overridden.
+    trimspace(var.auth0_roles_claim) != "" ? { AUTH0_ROLES_CLAIM = trimspace(var.auth0_roles_claim) } : {}
+  )
 }
