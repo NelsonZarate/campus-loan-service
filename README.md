@@ -93,3 +93,81 @@ routes still need their guards under task 3.2.3.
 
 Run `npm test -- src/middleware/require-role.test.ts` for offline checks
 using temporary RSA keys. These tests do not contact the Auth0 tenant.
+
+## Terraform for Azure Test
+
+The shared infrastructure for all three APIs and the web app lives in
+`infra/`. You can run the offline tests without access to Azure.
+
+### Prepare the private settings
+
+From the repository root in the Dev Container, run these Bash commands.
+They keep any existing Test settings and restrict the file to your user.
+
+```bash
+cd infra
+umask 077
+if [ ! -e envs/test.tfvars ]; then
+  cp envs/test.tfvars.example envs/test.tfvars
+fi
+chmod 600 envs/test.tfvars
+git check-ignore -v envs/test.tfvars
+```
+
+Edit `envs/test.tfvars` locally. Keep the existing project, student ID,
+region and environment when using the shared Test infrastructure. Set
+`auth0_domain` to the tenant host and `auth0_audience` to the API identifier.
+Leave `resend_api_key` empty until email delivery is configured.
+
+For an existing environment, retrieve `internal_service_key` from the
+team's password manager. For a new environment, generate 32 random bytes
+once with `openssl rand -hex 32` in a private terminal. Store the result
+securely and paste it into the quoted value in the private file. Reuse
+that key for future plans. Terraform passes it to the backend apps as
+`INTERNAL_SERVICE_KEY`. A mismatch between Loan and Catalogue prevents
+reservations and releases. Local Functions use `local.settings.json`
+separately. Never send the key to the browser.
+
+Only share the example file. Keep real settings, state, backups and saved
+plans out of Git and submission ZIPs. Terraform can store secrets in state
+and saved plans even when it masks them in the terminal.
+
+### Check the existing Test deployment
+
+Run the following from `infra/` in the same terminal. Use an account with
+access to the subscription and the private state container in `backend.tf`.
+The storage firewall must also allow your network.
+
+```bash
+az login --use-device-code
+az account set --subscription "Azure for Students"
+az account show --query "{subscription:name,id:id}" --output table
+```
+
+Check the subscription name and copy its ID into `subscription_id` in
+`envs/test.tfvars`. Replace `YOUR_AZURE_SUBSCRIPTION_ID` with the ID only.
+The AzureRM provider reads this value from the variable file, so you can
+skip exporting `ARM_SUBSCRIPTION_ID`. The backend uses your Azure CLI
+session to access the existing state container.
+
+```bash
+terraform init
+terraform workspace select test
+terraform workspace show
+terraform state list
+```
+
+Stop if the subscription is wrong, the workspace is missing or the expected
+resources are absent. The state already lives in Azure Blob Storage.
+Do not create a replacement workspace or repeat the migration on a new machine.
+
+```bash
+terraform validate
+terraform plan -input=false -var-file=envs/test.tfvars
+```
+
+The explicit variable file takes precedence over `TF_VAR_*` environment
+variables. Review the affected resources and settings before making changes.
+For an authorised deployment, use `terraform apply -var-file=envs/test.tfvars`
+and check the proposed changes again before confirming. Run the same plan
+afterwards to check for unexpected differences.
