@@ -13,7 +13,10 @@ variable "student_id" {
 variable "environment" {
   description = "Active deployment environment (test, staging, prod)"
   type        = string
-  default     = "test"
+  validation {
+    condition     = contains(["test", "staging", "prod"], var.environment)
+    error_message = "Choose test, staging or prod."
+  }
 }
 
 variable "location" {
@@ -35,12 +38,12 @@ variable "functions_location" {
 }
 
 variable "warm_instance_count" {
-  description = "Number of always-ready HTTP instances for user-facing APIs (1..N); set 0 to save credits when idle"
+  description = "Number of always-ready HTTP instances for user-facing APIs (zero allows scaling to zero)"
   type        = number
-  default     = 1
+  default     = 0
 
   validation {
-    condition     = var.warm_instance_count >= 0 && var.warm_instance_count <= 5
+    condition     = floor(var.warm_instance_count) == var.warm_instance_count && var.warm_instance_count >= 0 && var.warm_instance_count <= 5
     error_message = "warm_instance_count must be between 0 and 5."
   }
 }

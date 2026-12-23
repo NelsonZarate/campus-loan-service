@@ -171,3 +171,42 @@ variables. Review the affected resources and settings before making changes.
 For an authorised deployment, use `terraform apply -var-file=envs/test.tfvars`
 and check the proposed changes again before confirming. Run the same plan
 afterwards to check for unexpected differences.
+
+### Deployment environments and GitHub Actions
+
+| Terraform workspace and file | GitHub environment | Intended deployment |
+| --- | --- | --- |
+| `test` / `envs/test.tfvars` | `test` | Automatic after checks on main |
+| `staging` / `envs/staging.tfvars` | `staging` | Approval before release testing |
+| `prod` / `envs/prod.tfvars` | `production` | Approval before live release |
+
+Only Test has been provisioned. The other examples do not create resources
+or enable deployments. For a new environment, prepare a private file from
+the matching example, use a separate service key and check Auth0, email and
+CORS settings. Protect the GitHub environment in each repository before
+granting access. Allow only the main branch and require a reviewer for
+Staging and Production. Create a workspace only for a new environment.
+Select it and plan with the matching file. A mismatch blocks the plan.
+Review costs before applying as each workspace manages a separate Azure
+resource group, database account, apps and storage.
+
+Terraform manages all four deployment identities per workspace. The original
+Catalogue identity, federated credential and role assignment are already in
+the shared Test state. Do not repeat the import. Remove any obsolete
+`additional_test_deployments` setting from old private files.
+
+Use `terraform output github_client_ids` to select the client ID for each
+repository. Set environment secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`
+and `AZURE_SUBSCRIPTION_ID`. Set `AZURE_FUNCTIONAPP_NAME` from the service's
+function app name output or `AZURE_STORAGE_ACCOUNT_NAME` from
+`web_storage_account_name` for Web. Deployment jobs need the matching
+GitHub environment and `id-token: write`. Each API identity has Website
+Contributor on its own app. Web has Storage Blob Data Contributor on
+the `$web` container only. The OIDC subjects include the GitHub owner and
+repository IDs. Check these values before using a fork.
+
+Catalogue and Loan default to zero always-ready instances. Notification
+also scales to zero. The first request after inactivity may take longer.
+Setting `warm_instance_count` above zero reserves HTTP instances for both
+APIs and incurs baseline charges. Storage, monitoring and requests can
+still incur charges when this setting is zero.

@@ -77,3 +77,8 @@ output "static_web_app_url" {
   description = "HTTPS URL of the hosted campus-loan-web SPA"
   value       = "https://${azurerm_storage_account.web.primary_web_host}"
 }
+
+output "github_client_ids" {
+  description = "Client ID for each GitHub Actions deployment identity in this workspace."
+  value       = { for service, identity in azurerm_user_assigned_identity.github : service => identity.client_id }
+}
