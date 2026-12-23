@@ -1,4 +1,4 @@
-name: Loan CI
+name: Loan CI/CD
 
 on:
   push:
@@ -10,8 +10,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: loan-ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: loan-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   verify:
@@ -51,3 +51,88 @@ jobs:
           path: coverage/
           if-no-files-found: error
           retention-days: 14
+
+      - name: Package the compiled functions and production dependencies
+        run: |
+          mkdir -p package/dist
+          cp host.json package.json package-lock.json package/
+          cp -R dist/src package/dist/
+          npm ci --prefix package --omit=dev --ignore-scripts --no-audit --no-fund
+          test -f package/dist/src/functions/health.js
+          test -f package/dist/src/functions/create-reservation-http.js
+          python3 -m zipfile -c loan.zip package/*
+
+      - name: Save deployment package
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v7
+        with:
+          name: loan-functions
+          path: loan.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  deploy:
+    name: Deploy Loan to Test
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: test
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: loan-functions
+
+      - name: Sign in to Azure with OIDC
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy the verified ZIP to Azure Functions
+        id: publish
+        uses: Azure/functions-action@v1
+        with:
+          app-name: ${{ vars.AZURE_FUNCTIONAPP_NAME }}
+          package: loan.zip
+
+      - name: Check Loan health and reject anonymous reservations
+        env:
+          APP_URL: ${{ steps.publish.outputs.app-url }}
+        run: |
+          node <<'NODE'
+          const base = new URL(process.env.APP_URL);
+          async function check(path, method, status, validate) {
+            for (let attempt = 1; attempt <= 8; attempt++) {
+              const response = await fetch(new URL(path, base), {
+                method, redirect: 'error', signal: AbortSignal.timeout(15000)
+              }).catch(() => null);
+              if (response?.status === status) {
+                if (!validate(await response.json(), response.headers)) {
+                  throw new Error(method + ' ' + path + ' returned an unexpected response');
+                }
+                console.log(method, path, status, 'passed');
+                return;
+              }
+              const code = response?.status;
+              const transient = !response || code === 404 || code === 429 || code >= 500;
+              console.warn(method, path, 'attempt', attempt, code ?? 'network error');
+              if (!transient || attempt === 8) throw new Error('Loan smoke check failed');
+              await new Promise(resolve => setTimeout(resolve, 5000));
+            }
+          }
+          (async () => {
+            await check('/api/health', 'GET', 200, body =>
+              body.service === 'campus-loan-service' && body.status === 'ok');
+            await check('/api/loans', 'POST', 401, (body, headers) =>
+              body.error === 'Unauthorized' && headers.get('www-authenticate') === 'Bearer');
+          })().catch(error => {
+            console.error(error.message);
+            process.exitCode = 1;
+          });
+          NODE

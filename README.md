@@ -13,7 +13,7 @@ Run `npm run verify` for type checking, ESLint, offline tests and compilation.
 Run `npm start` and check `curl -i http://localhost:7072/api/health`.
 This checks that the Functions host responds. It does not check Cosmos DB.
 
-## Reservation tests and CI
+## Reservation tests and CI/CD
 
 Run `npm test -- src/functions/create-reservation-http.test.ts` to check the
 reservation handler. Two students meet at the allocation step before either
@@ -25,11 +25,24 @@ and a spare unit still available. A later retry skips allocation entirely.
 These tests use in-memory inventory and storage. Testing real ETag conflicts
 between services in Azure Test is a separate integration check.
 
-Loan CI runs on pushes, pull requests targeting main and manual dispatch.
+Loan CI/CD runs on pushes, pull requests targeting main and manual dispatch.
 It checks types, lint, the full test suite and the build without cloud
 credentials. Run `npm run test:ci` to generate `coverage/index.html` and
 `coverage/junit.xml`. GitHub Actions keeps the `loan-test-results` artefact
-for 14 days. The workflow does not deploy to Azure.
+for 14 days. Each successful build also packages the compiled functions,
+host configuration and production dependencies in a ZIP.
+
+Only a push to main can publish the verified ZIP to Azure Test. The deploy
+job uses the GitHub `test` environment and OIDC. Pull requests and manual
+runs only verify the build. After deployment, the workflow retries temporary
+startup failures and checks both routes.
+
+- `GET /api/health` must return 200 with service `campus-loan-service` and status `ok`.
+- An empty `POST /api/loans` without a token must return 401 with a Bearer challenge.
+
+These probes do not create loans or verify authenticated access to Cosmos DB
+and Catalogue. Test a real reservation separately with a student account.
+A failed probe marks the deployment job as failed without rolling back the ZIP.
 
 ## Reservation storage
 
