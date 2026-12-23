@@ -91,7 +91,7 @@ resource "azurerm_service_plan" "notification" {
 }
 
 # ==============================================================================
-# 3. Function App: campus-device-catalogue-service (1..N warm scaling)
+# 3. Function App: campus-device-catalogue-service (Optional warm scaling)
 #    Name <= 32 chars to prevent Azure Functions Host ID collision
 # ==============================================================================
 resource "azurerm_function_app_flex_consumption" "catalogue" {
@@ -116,7 +116,7 @@ resource "azurerm_function_app_flex_consumption" "catalogue" {
   instance_memory_in_mb  = var.function_instance_memory_mb
   https_only             = true
 
-  # 1..N warm HTTP scaling for user-facing Catalogue API
+  # Optional warm HTTP scaling for user-facing Catalogue API
   dynamic "always_ready" {
     for_each = var.warm_instance_count > 0 ? [1] : []
     content {
@@ -184,7 +184,7 @@ resource "azurerm_function_app_flex_consumption" "notification" {
 }
 
 # ==============================================================================
-# 5. Function App: campus-loan-service (1..N warm scaling)
+# 5. Function App: campus-loan-service (Optional warm scaling)
 # ==============================================================================
 resource "azurerm_function_app_flex_consumption" "loan" {
   name                = "func-loan-${var.environment}-${var.student_id}"
@@ -203,7 +203,7 @@ resource "azurerm_function_app_flex_consumption" "loan" {
   instance_memory_in_mb  = var.function_instance_memory_mb
   https_only             = true
 
-  # 1..N warm HTTP scaling for user-facing Loan API
+  # Optional warm HTTP scaling for user-facing Loan API
   dynamic "always_ready" {
     for_each = var.warm_instance_count > 0 ? [1] : []
     content {

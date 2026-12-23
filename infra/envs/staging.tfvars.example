@@ -1,0 +1,12 @@
+subscription_id    = "YOUR_AZURE_SUBSCRIPTION_ID"
+project            = "campus-loan"
+student_id         = "YOUR_STUDENT_ID"
+environment        = "staging"
+location           = "spaincentral"
+log_retention_days = 30
+
+auth0_domain   = "YOUR_AUTH0_DOMAIN"
+auth0_audience = "YOUR_AUTH0_AUDIENCE"
+
+internal_service_key = "REPLACE_WITH_GENERATED_KEY"
+resend_api_key       = ""

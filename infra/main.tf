@@ -9,6 +9,13 @@ locals {
 resource "azurerm_resource_group" "this" {
   name     = local.rg_name
   location = var.location
+
+  lifecycle {
+    precondition {
+      condition     = terraform.workspace == var.environment
+      error_message = "Select the workspace matching the environment in the variable file."
+    }
+  }
 }
 
 # Log Analytics Workspace (law-campus-loan-test)
