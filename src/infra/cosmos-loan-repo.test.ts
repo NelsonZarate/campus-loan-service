@@ -73,7 +73,7 @@ describe('CosmosLoanRepository', () => {
     await expect(repo.update(first)).rejects.toThrow(LoanConflictError);
   });
 
-  it.each(['', ' ', '*'])('rejects unsafe version "%s" before writing', async (etag) => {
+  it.each(['', ' ', '*'])('rejects unsafe version "%s" before writing', async etag => {
     const { repo, replace } = setup();
     await expect(repo.update({ ...loan, etag })).rejects.toThrow('specific version');
     expect(replace).not.toHaveBeenCalled();
@@ -101,5 +101,36 @@ describe('CosmosLoanRepository', () => {
         COSMOS_DATABASE_NAME: 'DeviceInventory',
       })
     ).toThrow('Invalid LoanDB configuration');
+  });
+});
+
+describe('Loan listing queries', () => {
+  function reader() {
+    const query = vi.fn(() => ({ fetchAll: async () => ({ resources: [loan] }) }));
+    const repo = new CosmosLoanRepository({ items: { query } } as unknown as Container);
+    return { query, repo };
+  }
+
+  it('uses a parameter and the partition key to isolate the student', async () => {
+    const { query, repo } = reader();
+    expect(await repo.listForStudent(loan.studentId)).toEqual([loan]);
+    expect(query).toHaveBeenCalledWith(
+      {
+        query: expect.stringContaining('WHERE c.studentId = @studentId ORDER BY c.reservedAt DESC'),
+        parameters: [{ name: '@studentId', value: loan.studentId }],
+      },
+      { partitionKey: loan.studentId }
+    );
+  });
+
+  it('keeps older active loans and limits closed loans by their last update', async () => {
+    const { query, repo } = reader();
+    await repo.listForStaff(now);
+    expect(query).toHaveBeenCalledWith({
+      query: expect.stringContaining(
+        "c.status IN ('RESERVED', 'COLLECTED', 'OVERDUE') OR (c.status IN ('RETURNED', 'CANCELLED') AND c.updatedAt >= @since) ORDER BY c.reservedAt DESC"
+      ),
+      parameters: [{ name: '@since', value: now }],
+    });
   });
 });

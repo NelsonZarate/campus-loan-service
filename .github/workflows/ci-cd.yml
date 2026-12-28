@@ -60,6 +60,7 @@ jobs:
           npm ci --prefix package --omit=dev --ignore-scripts --no-audit --no-fund
           test -f package/dist/src/functions/health.js
           test -f package/dist/src/functions/create-reservation-http.js
+          test -f package/dist/src/functions/list-loans-http.js
           python3 -m zipfile -c loan.zip package/*
 
       - name: Save deployment package
@@ -129,6 +130,8 @@ jobs:
           (async () => {
             await check('/api/health', 'GET', 200, body =>
               body.service === 'campus-loan-service' && body.status === 'ok');
+            await check('/api/loans', 'GET', 401, (body, headers) =>
+              body.error === 'Unauthorized' && headers.get('www-authenticate') === 'Bearer');
             await check('/api/loans', 'POST', 401, (body, headers) =>
               body.error === 'Unauthorized' && headers.get('www-authenticate') === 'Bearer');
           })().catch(error => {
