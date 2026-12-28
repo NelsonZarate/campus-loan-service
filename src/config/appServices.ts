@@ -2,12 +2,19 @@ import type { LoanServices } from '../app/services';
 import { HttpCatalogueClient } from '../infra/http-catalogue-client';
 import { CosmosLoanRepository, openLoanContainer } from '../infra/cosmos-loan-repo';
 
+let repository: CosmosLoanRepository | undefined;
+
+/** Listing loans needs Cosmos DB only, even when the Catalogue is unavailable. */
+export function getLoanRepository() {
+  return (repository ??= new CosmosLoanRepository(openLoanContainer()));
+}
+
 let services: LoanServices | undefined;
 
 /** Reuse the Cosmos client across invocations, leaving liveness independent of storage. */
 export function getLoanServices(): LoanServices {
   return (services ??= {
-    loans: new CosmosLoanRepository(openLoanContainer()),
+    loans: getLoanRepository(),
     catalogue: new HttpCatalogueClient(),
   });
 }

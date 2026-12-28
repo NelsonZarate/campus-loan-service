@@ -2,6 +2,8 @@ import { CosmosClient, type Container, type Resource } from '@azure/cosmos';
 import type { LoanReservation } from '../domain/loan.model';
 import {
   type ILoanRepository,
+  type LoanReader,
+  type LoanRow,
   LoanConflictError,
   LoanNotFoundError,
   type StoredLoan,
@@ -19,9 +21,42 @@ function status(error: unknown): number | undefined {
   if (error && typeof error === 'object' && 'code' in error) return Number(error.code);
 }
 
+const listFields =
+  'SELECT c.id, c.studentId, c.modelId, c.deviceId, c.status, ' +
+  'c.reservedAt, c.dueDate, c.collectedAt, c.returnedAt FROM c';
+
 /** Store reservations in LoanDB using /studentId as the partition key. */
-export class CosmosLoanRepository implements ILoanRepository {
+export class CosmosLoanRepository implements ILoanRepository, LoanReader {
   constructor(private readonly container: Container) {}
+
+  /** Limit reads to the authenticated student's partition. */
+  async listForStudent(studentId: string): Promise<LoanRow[]> {
+    const { resources } = await this.container.items
+      .query<LoanRow>(
+        {
+          query: listFields + ' WHERE c.studentId = @studentId ORDER BY c.reservedAt DESC',
+          parameters: [{ name: '@studentId', value: studentId }],
+        },
+        { partitionKey: studentId }
+      )
+      .fetchAll();
+    return resources;
+  }
+
+  /** Include active loans regardless of age and recently closed loans across partitions. */
+  async listForStaff(recentSince: string): Promise<LoanRow[]> {
+    const { resources } = await this.container.items
+      .query<LoanRow>({
+        query:
+          listFields +
+          " WHERE c.status IN ('RESERVED', 'COLLECTED', 'OVERDUE')" +
+          " OR (c.status IN ('RETURNED', 'CANCELLED') AND c.updatedAt >= @since)" +
+          ' ORDER BY c.reservedAt DESC',
+        parameters: [{ name: '@since', value: recentSince }],
+      })
+      .fetchAll();
+    return resources;
+  }
 
   /** Read by partition and document ID without a cross-partition query. */
   async findById(studentId: string, id: string): Promise<StoredLoan | null> {

@@ -18,3 +18,23 @@ export interface ILoanRepository {
   /** Replace only the version previously read. */
   update(loan: StoredLoan): Promise<StoredLoan>;
 }
+
+/** Fields required for listing loans, without contact details or Cosmos metadata. */
+export type LoanRow = Pick<
+  LoanReservation,
+  | 'id'
+  | 'studentId'
+  | 'modelId'
+  | 'deviceId'
+  | 'status'
+  | 'reservedAt'
+  | 'dueDate'
+  | 'collectedAt'
+  | 'returnedAt'
+>;
+
+/** Read-only queries for the student and staff views. */
+export interface LoanReader {
+  listForStudent(studentId: string): Promise<LoanRow[]>;
+  listForStaff(recentSince: string): Promise<LoanRow[]>;
+}

@@ -35,14 +35,41 @@ host configuration and production dependencies in a ZIP.
 Only a push to main can publish the verified ZIP to Azure Test. The deploy
 job uses the GitHub `test` environment and OIDC. Pull requests and manual
 runs only verify the build. After deployment, the workflow retries temporary
-startup failures and checks both routes.
+startup failures and checks the health and loan routes.
 
 - `GET /api/health` must return 200 with service `campus-loan-service` and status `ok`.
-- An empty `POST /api/loans` without a token must return 401 with a Bearer challenge.
+- Both `GET` and an empty `POST` to `/api/loans` without a token must return 401 with a Bearer challenge.
 
 These probes do not create loans or verify authenticated access to Cosmos DB
 and Catalogue. Test a real reservation separately with a student account.
 A failed probe marks the deployment job as failed without rolling back the ZIP.
+
+## List loans (Task 2B.3.1, used by Web Task 5.3.2)
+
+`GET /api/loans` requires an Auth0 access token. The API ignores query
+parameters and role headers. It uses the verified subject and roles.
+
+- Students see their own history, including returned loans. The query
+  targets their Cosmos DB partition.
+- Staff see all reserved, collected and overdue loans, plus returned or
+  cancelled loans updated in the last seven days. The staff view takes
+  precedence if the caller has both roles.
+
+A successful request returns an array ordered by reservation time, newest
+first. Each item includes `id`, `modelId`, `deviceId`, `status`, `reservedAt`,
+`dueDate`, `collectedAt` and `returnedAt`. Times are ISO 8601 UTC strings.
+Collection and return times are null until recorded. Empty results return
+200 with `[]`. This read does not change overdue reservations or stock.
+
+Missing or invalid tokens return 401. A valid token with neither role
+returns 403. Storage or token verification service failures return 503.
+The response includes `Cache-Control: no-store` and `x-correlation-id`.
+
+Run `npm run verify` for offline checks. With the local host running,
+`curl -i http://localhost:7072/api/loans` should return 401. To check
+the authenticated route, use a REST client with a private bearer token.
+Compare two student accounts, then check staff access. Do not copy tokens
+or personal data into logs or screenshots.
 
 ## Reservation storage
 
