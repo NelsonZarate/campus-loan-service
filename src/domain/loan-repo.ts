@@ -3,6 +3,12 @@ import type { LoanReservation } from './loan.model';
 /** A persisted reservation carries the version required for its next update. */
 export type StoredLoan = LoanReservation & { etag: string };
 
+/** Staff receive a loan ID, never a student partition key. */
+export interface HandoverRepository {
+  findForHandover(id: string): Promise<StoredLoan | null>;
+  update(loan: StoredLoan): Promise<StoredLoan>;
+}
+
 /** A reservation already exists or another request has changed it. */
 export class LoanConflictError extends Error {}
 
@@ -31,6 +37,7 @@ export type LoanRow = Pick<
   | 'dueDate'
   | 'collectedAt'
   | 'returnedAt'
+  | 'releasePending'
 >;
 
 /** Read-only queries for the student and staff views. */

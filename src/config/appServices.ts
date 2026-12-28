@@ -18,3 +18,8 @@ export function getLoanServices(): LoanServices {
     catalogue: new HttpCatalogueClient(),
   });
 }
+
+/** Staff handovers also need a lookup across student partitions. */
+export function getHandoverServices() {
+  return { loans: getLoanRepository(), catalogue: getLoanServices().catalogue };
+}

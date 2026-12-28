@@ -134,3 +134,21 @@ describe('Loan listing queries', () => {
     });
   });
 });
+
+it('resolves a staff lookup by ID with its partition and ETag, rejecting ambiguity', async () => {
+  const doc = { ...loan, _etag: 'v1' };
+  const fetchAll = vi
+    .fn()
+    .mockResolvedValueOnce({ resources: [] })
+    .mockResolvedValueOnce({ resources: [doc] })
+    .mockResolvedValueOnce({ resources: [doc, { ...doc, studentId: 'other' }] });
+  const query = vi.fn(() => ({ fetchAll }));
+  const repo = new CosmosLoanRepository({ items: { query } } as unknown as Container);
+  expect(await repo.findForHandover(loan.id)).toBeNull();
+  expect(query).toHaveBeenCalledWith({
+    query: 'SELECT TOP 2 * FROM c WHERE c.id = @id',
+    parameters: [{ name: '@id', value: loan.id }],
+  });
+  expect(await repo.findForHandover(loan.id)).toEqual({ ...loan, etag: 'v1' });
+  await expect(repo.findForHandover(loan.id)).rejects.toThrow(LoanConflictError);
+});
