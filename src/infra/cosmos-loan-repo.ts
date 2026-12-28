@@ -23,7 +23,7 @@ function status(error: unknown): number | undefined {
 
 const listFields =
   'SELECT c.id, c.studentId, c.modelId, c.deviceId, c.status, ' +
-  'c.reservedAt, c.dueDate, c.collectedAt, c.returnedAt FROM c';
+  'c.reservedAt, c.dueDate, c.collectedAt, c.returnedAt, c.releasePending FROM c';
 
 /** Store reservations in LoanDB using /studentId as the partition key. */
 export class CosmosLoanRepository implements ILoanRepository, LoanReader {
@@ -49,13 +49,25 @@ export class CosmosLoanRepository implements ILoanRepository, LoanReader {
       .query<LoanRow>({
         query:
           listFields +
-          " WHERE c.status IN ('RESERVED', 'COLLECTED', 'OVERDUE')" +
+          " WHERE c.releasePending = true OR c.status IN ('RESERVED', 'COLLECTED', 'OVERDUE')" +
           " OR (c.status IN ('RETURNED', 'CANCELLED') AND c.updatedAt >= @since)" +
           ' ORDER BY c.reservedAt DESC',
         parameters: [{ name: '@since', value: recentSince }],
       })
       .fetchAll();
     return resources;
+  }
+
+  /** Resolve the partition from a staff-visible ID. Reject ambiguous IDs across partitions. */
+  async findForHandover(id: string): Promise<StoredLoan | null> {
+    const { resources } = await this.container.items
+      .query<Document>({
+        query: 'SELECT TOP 2 * FROM c WHERE c.id = @id',
+        parameters: [{ name: '@id', value: id }],
+      })
+      .fetchAll();
+    if (resources.length > 1) throw new LoanConflictError('Ambiguous loan ID');
+    return resources.length ? fromDocument(resources[0]) : null;
   }
 
   /** Read by partition and document ID without a cross-partition query. */

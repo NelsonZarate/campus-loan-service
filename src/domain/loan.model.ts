@@ -33,6 +33,8 @@ export interface LoanReservation {
   dueDate: string;
   /** ISO 8601 timestamp when staff recorded physical return. */
   returnedAt: string | null;
+  /** Physical return recorded, awaiting confirmation from Catalogue. */
+  releasePending?: boolean;
   /** Optional staff notes about the loan. */
   notes?: string;
   /** ISO 8601 creation timestamp. */

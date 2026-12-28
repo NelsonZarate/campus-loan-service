@@ -15,14 +15,27 @@ export async function listLoans(
 
   return rows
     .filter(row => !('studentId' in scope) || row.studentId === scope.studentId)
-    .map(({ id, modelId, deviceId, status, reservedAt, dueDate, collectedAt, returnedAt }) => ({
-      id,
-      modelId,
-      deviceId,
-      status,
-      reservedAt,
-      dueDate,
-      collectedAt,
-      returnedAt,
-    }));
+    .map(
+      ({
+        id,
+        modelId,
+        deviceId,
+        status,
+        reservedAt,
+        dueDate,
+        collectedAt,
+        returnedAt,
+        releasePending,
+      }) => ({
+        ...(releasePending && 'staff' in scope ? { releasePending: true } : {}),
+        id,
+        modelId,
+        deviceId,
+        status,
+        reservedAt,
+        dueDate,
+        collectedAt,
+        returnedAt,
+      })
+    );
 }

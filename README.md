@@ -71,6 +71,32 @@ the authenticated route, use a REST client with a private bearer token.
 Compare two student accounts, then check staff access. Do not copy tokens
 or personal data into logs or screenshots.
 
+## Staff collection and return (Tasks 2B.3.2 and 2B.3.3)
+
+Use a staff bearer token and the loan ID from GET /api/loans. Neither PATCH
+needs a body. The server reads the student partition, model and physical
+unit from LoanDB. It sets UTC timestamps and keeps the original due date.
+
+1. Choose a disposable Test reservation. Record its available stock.
+2. Send `PATCH /api/loans/{id}/collect`. Expect 200, COLLECTED and
+   collectedAt. Stock stays reserved. Repeat and check the same timestamp.
+3. Send `PATCH /api/loans/{id}/return`. Expect 200, RETURNED and returnedAt.
+   Check the student's history and a single increase in available stock.
+   A repeat returns the same timestamps without another stock change.
+4. Check 401 without a token and 403 with a student token on both routes.
+   Expect 404 for an unknown ID and 409 for a return before collection,
+   collection after return or a stale write. Refresh after a conflict.
+   An overdue loan with a recorded collection can also be returned.
+
+The return is saved with an ETag before Catalogue releases the unit.
+A 503 with “Return recorded, stock update pending” means staff should
+refresh GET /api/loans. Staff see `releasePending: true` even after seven
+days if confirmation is outstanding. Repeat the return after an outage.
+If Catalogue already released the unit but the acknowledgement or final
+database update failed, Catalogue can reject a retry. Reconcile ownership
+using the loan ID, device ID and correlation ID before clearing the flag.
+Never release a new owner's allocation. There is no background retry yet.
+
 ## Reservation storage
 
 Set `COSMOS_ENDPOINT`, `COSMOS_KEY` and `COSMOS_DATABASE_NAME=LoanDB`

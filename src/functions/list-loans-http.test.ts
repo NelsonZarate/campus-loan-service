@@ -96,3 +96,13 @@ it('returns a sanitised error when Cosmos DB is unavailable', async () => {
   expect(response.status).toBe(503);
   expect(await response.json()).toEqual({ error: 'Loan history unavailable' });
 });
+
+it('only exposes pending inventory work to staff', async () => {
+  const pending = { ...records[0], releasePending: true, status: 'RETURNED' };
+  repo.listForStaff.mockResolvedValueOnce([pending]);
+  repo.listForStudent.mockResolvedValueOnce([pending]);
+  expect(await (await get('staff')).json()).toEqual([
+    { ...summary, status: 'RETURNED', releasePending: true },
+  ]);
+  expect(await (await get('a')).json()).toEqual([{ ...summary, status: 'RETURNED' }]);
+});
