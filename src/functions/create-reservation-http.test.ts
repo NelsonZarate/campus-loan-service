@@ -26,7 +26,7 @@ beforeEach(() => {
   loans = {
     findById: async (student, id) =>
       records.get(id)?.studentId === student ? records.get(id)! : null,
-    create: async (loan) => {
+    create: async loan => {
       if (records.has(loan.id)) throw new LoanConflictError();
       const saved = { ...loan, etag: 'v1' };
       records.set(loan.id, saved);
@@ -56,7 +56,7 @@ async function post(student = 'alice', body: unknown = { modelId }, key?: string
 // Hold the first caller until the second reaches the same operation. No sleeps or timing guesses.
 function rendezvous() {
   let release!: () => void;
-  const ready = new Promise<void>((resolve) => {
+  const ready = new Promise<void>(resolve => {
     release = resolve;
   });
   let arrivals = 0;
@@ -74,7 +74,7 @@ function addSpareUnit() {
 it('returns one 201 and one 409 when two students race for the last unit', async () => {
   const wait = rendezvous();
   const allocate = catalogue.allocate.bind(catalogue);
-  vi.spyOn(catalogue, 'allocate').mockImplementation(async (request) => {
+  vi.spyOn(catalogue, 'allocate').mockImplementation(async request => {
     await wait();
     return allocate(request);
   });
@@ -83,8 +83,8 @@ it('returns one 201 and one 409 when two students race for the last unit', async
     post('alice', { modelId }, 'request-a'),
     post('bob', { modelId }, 'request-b'),
   ]);
-  expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
-  expect(results.find((r) => r.status === 409)?.body).toEqual({ error: 'Unit unavailable' });
+  expect(results.map(r => r.status).sort()).toEqual([201, 409]);
+  expect(results.find(r => r.status === 409)?.body).toEqual({ error: 'Unit unavailable' });
   expect(save).toHaveBeenCalledTimes(1);
   expect(records.size).toBe(1);
   const [loan] = records.values();
@@ -96,7 +96,7 @@ it('returns one 201 and one 409 when two students race for the last unit', async
     etag: 'v1',
   });
   expect(Date.parse(loan.dueDate) - Date.parse(loan.reservedAt)).toBe(172800000);
-  const success = results.find((r) => r.status === 201)!;
+  const success = results.find(r => r.status === 201)!;
   expect(success.body).toMatchObject({ id: loan.id, dueDate: loan.dueDate });
   expect(success.body).not.toHaveProperty('studentId');
 });
@@ -153,14 +153,14 @@ it('keeps the winning reservation when two identical inserts race', async () => 
   addSpareUnit();
   const wait = rendezvous();
   const insert = loans.create;
-  vi.spyOn(loans, 'create').mockImplementation(async (loan) => {
+  vi.spyOn(loans, 'create').mockImplementation(async loan => {
     await wait();
     return insert(loan);
   });
   const release = vi.spyOn(catalogue, 'release');
   const book = () => post('alice', { modelId }, 'key');
   const results = await Promise.all([book(), book()]);
-  expect(results.map((r) => r.status).sort()).toEqual([200, 201]);
+  expect(results.map(r => r.status).sort()).toEqual([200, 201]);
   expect(results[0].body).toEqual(results[1].body);
   expect(records.size).toBe(1);
   expect(records.get(results[0].body.id)?.deviceId).toBe(unit.deviceId);
@@ -184,7 +184,7 @@ it('returns the unit when persistence fails', async () => {
 });
 it('does not release an already committed write after a lost response', async () => {
   const save = loans.create;
-  loans.create = async (loan) => {
+  loans.create = async loan => {
     await save(loan);
     throw new Error('timeout');
   };
@@ -206,4 +206,47 @@ it('does not release when the write outcome cannot be checked', async () => {
   const release = vi.spyOn(catalogue, 'release');
   expect((await post()).status).toBe(503);
   expect(release).not.toHaveBeenCalled();
+});
+
+it.each([
+  { sub: 'alice', email_verified: true, expected: 'student@example.org' },
+  { sub: 'other', email_verified: true, expected: undefined },
+  { sub: 'alice', email_verified: false, expected: undefined },
+  { sub: 'alice', email_verified: undefined, expected: undefined },
+])(
+  'stores only verified contact data for the caller %#',
+  async ({ sub, email_verified, expected }) => {
+    const profile = vi
+      .fn()
+      .mockResolvedValue(Response.json({ sub, email_verified, email: 'student@example.org' }));
+    vi.stubEnv('AUTH0_DOMAIN', 'tenant.example.org');
+    vi.stubGlobal('fetch', profile);
+    try {
+      const result = await post('alice', { modelId }, 'one');
+      expect(result.status).toBe(201);
+      expect(records.get(result.body.id)?.studentEmail).toBe(expected);
+      expect(result.body).not.toHaveProperty('studentEmail');
+      expect((await post('alice', { modelId }, 'one')).status).toBe(200);
+      expect(profile).toHaveBeenCalledTimes(1);
+      expect(profile).toHaveBeenCalledWith(
+        'https://tenant.example.org/userinfo',
+        expect.objectContaining({ redirect: 'error', headers: { authorization: 'alice' } })
+      );
+    } finally {
+      vi.unstubAllEnvs();
+      vi.unstubAllGlobals();
+    }
+  }
+);
+it('keeps reservations available during an Auth0 profile outage', async () => {
+  vi.stubEnv('AUTH0_DOMAIN', 'tenant.example.org');
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(Error('offline')));
+  try {
+    const result = await post();
+    expect(result.status).toBe(201);
+    expect(records.get(result.body.id)?.studentEmail).toBeUndefined();
+  } finally {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  }
 });

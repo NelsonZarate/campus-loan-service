@@ -1,3 +1,5 @@
+import { HttpNotificationClient } from '../infra/http-notification-client';
+import { ResilientNotificationClient, type Warn } from '../app/resilient-notification-client';
 import type { LoanServices } from '../app/services';
 import { HttpCatalogueClient } from '../infra/http-catalogue-client';
 import { CosmosLoanRepository, openLoanContainer } from '../infra/cosmos-loan-repo';
@@ -20,6 +22,11 @@ export function getLoanServices(): LoanServices {
 }
 
 /** Staff handovers also need a lookup across student partitions. */
-export function getHandoverServices() {
-  return { loans: getLoanRepository(), catalogue: getLoanServices().catalogue };
+export function getHandoverServices(warn: Warn) {
+  return {
+    loans: getLoanRepository(),
+    catalogue: getLoanServices().catalogue,
+    notifications: new ResilientNotificationClient(new HttpNotificationClient(), warn),
+    warn,
+  };
 }

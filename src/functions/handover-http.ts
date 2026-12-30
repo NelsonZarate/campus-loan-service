@@ -18,7 +18,12 @@ function handler(action: Action): HttpHandler {
         return { status: 400, jsonBody: { error: 'Invalid loan ID' } };
       try {
         const { modelId, deviceId, status, reservedAt, dueDate, collectedAt, returnedAt } =
-          await handover(getHandoverServices(), action, id, correlationId);
+          await handover(
+            getHandoverServices(details => ctx.warn(details)),
+            action,
+            id,
+            correlationId
+          );
         return {
           status: 200,
           jsonBody: { id, modelId, deviceId, status, reservedAt, dueDate, collectedAt, returnedAt },

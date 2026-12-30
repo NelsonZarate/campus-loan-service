@@ -8,6 +8,7 @@ export interface ReservationRequest {
   modelId: string;
   correlationId: string;
   key?: string;
+  resolveEmail?: () => Promise<string | undefined>;
 }
 
 /** A failed request needs reconciliation before its inventory can be trusted. */
@@ -23,7 +24,7 @@ export class RecoveryError extends Error {
 /** Reserve for 48 hours and compensate if the reservation could not be saved. */
 export async function createReservation(
   { loans, catalogue }: LoanServices,
-  { studentId, modelId, correlationId, key }: ReservationRequest
+  { studentId, modelId, correlationId, key, resolveEmail }: ReservationRequest
 ) {
   const id = key
     ? createHash('sha256')
@@ -38,6 +39,7 @@ export async function createReservation(
     const previous = await loans.findById(studentId, id);
     if (previous) return replay(previous);
   }
+  const studentEmail = await resolveEmail?.();
   const allocation = { modelId, loanId: id, correlationId };
   const { deviceId, assetTag } = await catalogue.allocate(allocation);
   const now = Date.now();
@@ -46,6 +48,7 @@ export async function createReservation(
     const loan = await loans.create({
       id,
       studentId,
+      ...(studentEmail ? { studentEmail } : {}),
       modelId,
       deviceId,
       assetTag,
