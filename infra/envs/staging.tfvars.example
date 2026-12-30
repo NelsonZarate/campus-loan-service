@@ -9,4 +9,9 @@ auth0_domain   = "YOUR_AUTH0_DOMAIN"
 auth0_audience = "YOUR_AUTH0_AUDIENCE"
 
 internal_service_key = "REPLACE_WITH_GENERATED_KEY"
-resend_api_key       = ""
+
+# Notification Service. Set these in the private environment file.
+auth0_m2m_client_id     = ""
+auth0_m2m_client_secret = ""
+resend_from_email       = ""
+resend_api_key          = ""

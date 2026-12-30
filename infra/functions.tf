@@ -175,11 +175,16 @@ resource "azurerm_function_app_flex_consumption" "notification" {
   }
 
   app_settings = merge(local.common_function_app_settings, {
-    COSMOS_ENDPOINT      = azurerm_cosmosdb_account.cosmos.endpoint
-    COSMOS_KEY           = azurerm_cosmosdb_account.cosmos.primary_key
-    COSMOS_DATABASE_NAME = azurerm_cosmosdb_sql_database.notification_db.name
-    INTERNAL_SERVICE_KEY = var.internal_service_key
-    RESEND_API_KEY       = var.resend_api_key
+    COSMOS_ENDPOINT         = azurerm_cosmosdb_account.cosmos.endpoint
+    COSMOS_KEY              = azurerm_cosmosdb_account.cosmos.primary_key
+    COSMOS_DATABASE_NAME    = azurerm_cosmosdb_sql_database.notification_db.name
+    INTERNAL_SERVICE_KEY    = var.internal_service_key
+    CATALOGUE_SERVICE_URL   = "https://${azurerm_function_app_flex_consumption.catalogue.default_hostname}"
+    AUTH0_M2M_CLIENT_ID     = var.auth0_m2m_client_id
+    AUTH0_M2M_CLIENT_SECRET = var.auth0_m2m_client_secret
+    EMAIL_PROVIDER          = "resend"
+    RESEND_FROM_EMAIL       = var.resend_from_email
+    RESEND_API_KEY          = var.resend_api_key
   })
 }
 
