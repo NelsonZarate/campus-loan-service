@@ -183,7 +183,14 @@ git check-ignore -v envs/test.tfvars
 Edit `envs/test.tfvars` locally. Keep the existing project, student ID,
 region and environment when using the shared Test infrastructure. Set
 `auth0_domain` to the tenant host and `auth0_audience` to the API identifier.
-Leave `resend_api_key` empty until email delivery is configured.
+For Notification, set `auth0_m2m_client_id` and `auth0_m2m_client_secret` from
+the Auth0 Machine-to-Machine application authorised for verification email
+requests. Set `resend_api_key` to a sending key and `resend_from_email` to a
+plain address on its verified domain. Use separate credentials per environment.
+These inputs are required for planning. Terraform sets `EMAIL_PROVIDER=resend`
+and derives the HTTPS Catalogue URL from the corresponding Function App.
+Local settings are independent. Changing cloud configuration can restart the
+Notification Function App. Check the planned changes before deploying code.
 
 For an existing environment, retrieve `internal_service_key` from the
 team's password manager. For a new environment, generate 32 random bytes

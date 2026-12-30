@@ -89,11 +89,50 @@ variable "internal_service_key" {
   }
 }
 
-variable "resend_api_key" {
-  description = "Resend API key for Notification Service (M2); pass via TF_VAR_resend_api_key"
+variable "auth0_m2m_client_id" {
+  description = "Notification Auth0 Machine-to-Machine client for verification email requests"
+  type        = string
+  nullable    = false
+
+  validation {
+    condition     = can(regex("^[^[:space:]]+$", var.auth0_m2m_client_id))
+    error_message = "Provide the Notification M2M client ID without whitespace."
+  }
+}
+
+variable "auth0_m2m_client_secret" {
+  description = "Notification Auth0 Machine-to-Machine client secret"
   type        = string
   sensitive   = true
-  default     = ""
+  nullable    = false
+
+  validation {
+    condition     = trimspace(var.auth0_m2m_client_secret) != ""
+    error_message = "Provide the Notification M2M client secret."
+  }
+}
+
+variable "resend_from_email" {
+  description = "Plain sender address on a domain verified in Resend"
+  type        = string
+  nullable    = false
+
+  validation {
+    condition     = can(regex("^[^[:space:]@,;<>]+@[^[:space:]@,;<>]+[.][^[:space:]@,;<>]+$", var.resend_from_email))
+    error_message = "Provide a plain Resend sender address without a display name."
+  }
+}
+
+variable "resend_api_key" {
+  description = "Resend sending key for the Notification Service"
+  type        = string
+  sensitive   = true
+  nullable    = false
+
+  validation {
+    condition     = can(regex("^re_[^[:space:]]+$", var.resend_api_key))
+    error_message = "Provide a Resend API key starting with re_ and without whitespace."
+  }
 }
 
 variable "subscription_id" {
