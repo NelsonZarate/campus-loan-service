@@ -276,3 +276,41 @@ also scales to zero. The first request after inactivity may take longer.
 Setting `warm_instance_count` above zero reserves HTTP instances for both
 APIs and incurs baseline charges. Storage, monitoring and requests can
 still incur charges when this setting is zero.
+
+## Loan notifications (2B.4)
+
+New reservations use the student's access token to obtain a verified email
+from Auth0 /userinfo. The subject must match. An unavailable profile does
+not prevent booking. Loan responses and logs exclude the email and token.
+Older loans without a verified address still support handovers. Both events
+are skipped for those loans because the current Notification API requires
+studentEmail, including for a return with a waiting list.
+
+Only a successful transition sends an event. Collection preserves the
+original deadline. Returns require a confirmed Catalogue release and a
+successful write of releasePending=false. Repeated staff actions do not
+resend events. The HTTP client forwards x-correlation-id and x-service-key.
+Use HTTPS except for local loopback. Keep the shared key in private settings.
+
+The service waits for up to three attempts with a two-second timeout per
+attempt and 200 ms and 400 ms delays. Transport failures, 408, 429 and 5xx
+can be retried. Other HTTP errors stop immediately. Failures are logged
+without undoing the handover. There is no durable background retry queue.
+
+### Frontend check with Azure Test stock
+
+Start the local Notification service on 7073 with EMAIL_PROVIDER=fake,
+Test Catalogue and NotificationDB settings. Run Loan on 7072 with the same
+Test Catalogue, LoanDB, Auth0 and NOTIFICATION_SERVICE_URL=http://localhost:7073/api.
+In the web repository run the following in Bash.
+
+```bash
+VITE_LOAN_API_URL=http://localhost:7072/api VITE_NOTIFICATION_API_URL=http://localhost:7073/api npm run dev:test
+```
+
+Use separate browser sessions for the students and staff. A verified student
+reserves the last unit. Another verified student joins that model's waiting
+list. Staff collect and return the loan. Check My Loans, restored stock and
+Notification logs for both events. Preview mode leaves waiting entries intact.
+Bookings and handovers still update Test data. For live email testing, use
+only a model whose waiting recipients all agreed to the test.

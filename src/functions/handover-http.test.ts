@@ -1,10 +1,13 @@
+import { FakeNotificationClient } from '../infra/fake-notification-client';
 import { HttpRequest, HttpResponse, InvocationContext } from '@azure/functions';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { LoanConflictError, type StoredLoan } from '../domain/loan-repo';
 import { FakeCatalogueClient } from '../infra/fake-catalogue-client';
 import { collectLoanHttp, returnLoanHttp } from './handover-http';
 
-vi.mock('../config/appServices', () => ({ getHandoverServices: () => ({ loans, catalogue }) }));
+vi.mock('../config/appServices', () => ({
+  getHandoverServices: () => ({ loans, catalogue, notifications, warn }),
+}));
 vi.mock('../middleware/verify-access-token', () => ({
   createVerifier: () => async (header: string | null) =>
     header && header !== 'invalid' ? { subject: header, roles: [header] } : null,
@@ -12,6 +15,8 @@ vi.mock('../middleware/verify-access-token', () => ({
 
 const unit = { modelId: 'eos-r6', deviceId: 'camera-1', assetTag: 'A1' };
 const start = '2026-12-27T10:00:00Z';
+let notifications: FakeNotificationClient;
+const warn = vi.fn();
 let record: StoredLoan;
 let catalogue: FakeCatalogueClient;
 const loans = {
@@ -24,10 +29,12 @@ const loans = {
 };
 beforeEach(async () => {
   vi.clearAllMocks();
+  notifications = new FakeNotificationClient();
   record = {
     ...unit,
     id: 'loan-a',
     studentId: 'student-a',
+    studentEmail: 'borrower@example.org',
     status: 'RESERVED',
     etag: 'v1',
     reservedAt: start,
@@ -142,9 +149,15 @@ it('retries an interrupted stock update without changing the return time', async
   vi.mocked(catalogue.release).mockRejectedValueOnce(new Error('offline'));
   expect((await patch('return')).status).toBe(503);
   expect(record.releasePending).toBe(true);
+  expect(notifications.attempts).toHaveLength(1);
   const timestamp = record.returnedAt;
   expect((await patch('return')).status).toBe(200);
   expect(record.returnedAt).toBe(timestamp);
+  expect(notifications.attempts[1].event).toMatchObject({
+    kind: 'returned',
+    returnedAt: timestamp,
+    releasePending: false,
+  });
   expect(record.releasePending).toBe(false);
 });
 
@@ -167,4 +180,63 @@ it('keeps an uncertain release visible without freeing a new reservation', async
   expect((await patch('return')).status).toBe(503);
   expect(record.releasePending).toBe(true);
   expect(catalogue.inventory(unit.modelId)[0].loanId).toBe('new-loan');
+});
+
+it('emits once per committed transition and keeps the borrower private', async () => {
+  for (const action of ['collect', 'collect', 'return', 'return'] as const) {
+    const res = await patch(action);
+    expect(res.status).toBe(200);
+    expect(await res.text()).not.toContain('@');
+  }
+  const common = {
+    loanId: record.id,
+    assetTag: record.assetTag,
+    studentEmail: record.studentEmail,
+  };
+  expect(notifications.attempts).toEqual([
+    {
+      correlationId: 'demo',
+      event: {
+        ...common,
+        kind: 'collected',
+        collectedAt: record.collectedAt,
+        dueDate: record.dueDate,
+      },
+    },
+    {
+      correlationId: 'demo',
+      event: {
+        ...common,
+        kind: 'returned',
+        modelId: record.modelId,
+        returnedAt: record.returnedAt,
+        releasePending: false,
+      },
+    },
+  ]);
+});
+it('keeps the successful response and restored inventory if notification crashes', async () => {
+  vi.spyOn(notifications, 'send').mockRejectedValue(Error('private@example.org'));
+  expect((await patch('collect')).status).toBe(200);
+  expect((await patch('return')).status).toBe(200);
+  expect(record.releasePending).toBe(false);
+  expect(catalogue.inventory(unit.modelId)[0].loanId).toBeNull();
+  expect(warn).toHaveBeenCalledTimes(2);
+  expect(JSON.stringify(warn.mock.calls)).not.toContain('@');
+});
+it('avoids notifications on a failed handover write', async () => {
+  loans.update.mockRejectedValueOnce(Error());
+  expect((await patch('collect')).status).toBe(503);
+  expect(notifications.attempts).toHaveLength(0);
+});
+
+it('preserves the handover when an older reservation has no verified contact', async () => {
+  delete record.studentEmail;
+  expect((await patch('collect')).status).toBe(200);
+  expect((await patch('return')).status).toBe(200);
+  expect(record.releasePending).toBe(false);
+  expect(notifications.attempts).toHaveLength(0);
+  expect(warn).toHaveBeenCalledWith(
+    expect.objectContaining({ event: 'borrower_email_missing', correlationId: 'demo' })
+  );
 });

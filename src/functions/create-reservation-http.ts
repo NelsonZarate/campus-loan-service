@@ -1,3 +1,4 @@
+import { verifiedBorrowerEmail } from '../infra/borrower-email';
 import { randomUUID } from 'node:crypto';
 import { app, type HttpHandler } from '@azure/functions';
 import { createReservation, RecoveryError } from '../app/create-reservation';
@@ -29,6 +30,11 @@ export const createReservationHttp: HttpHandler = async (request, context) => {
     try {
       const { loan, created } = await createReservation(getLoanServices(), {
         studentId: user.subject,
+        resolveEmail: () =>
+          verifiedBorrowerEmail(req.headers.get('authorization'), user.subject).catch(() => {
+            ctx.warn({ event: 'borrower_profile_unavailable', correlationId });
+            return undefined;
+          }),
         modelId: body.modelId,
         correlationId,
         key,
